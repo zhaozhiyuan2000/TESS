@@ -1,0 +1,46 @@
+name: Deploy TESS showcase
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Choose whether the public Pages URL stays unavailable or is restored"
+        type: choice
+        options:
+          - pause
+          - resume
+        default: pause
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Create temporary unavailable-site artifact
+        if: ${{ github.event_name == 'push' || inputs.mode == 'pause' }}
+        run: |
+          mkdir -p _pages_paused
+          printf '%s\n' '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>404</title><h1>404</h1><p>此页面暂时不可用。</p></html>' > _pages_paused/404.html
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ github.event_name == 'push' || inputs.mode == 'pause' }}
+        with:
+          path: _pages_paused
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'resume' }}
+        with:
+          path: .
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
